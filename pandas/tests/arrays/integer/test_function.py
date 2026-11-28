@@ -7,14 +7,25 @@ from pandas.core.arrays import FloatingArray
 
 
 @pytest.mark.parametrize("ufunc", [np.abs, np.sign])
-def test_ufuncs_single_int(ufunc, using_nan_is_na):
+def test_ufuncs_single_int(ufunc, using_nan_is_na, mocker):
     a = pd.array([1, 2, -3, pd.NA], dtype="Int64")
+
+    if ufunc is np.abs:
+        spy = mocker.spy(type(a), "__abs__")
+    else:
+        spy = mocker.spy(type(a), "__array_ufunc__")
+
     result = ufunc(a)
     np_res = ufunc(a.astype(float))
     np_res = np_res.astype(object)
     np_res[-1] = pd.NA
     expected = pd.array(np_res, dtype="Int64")
     tm.assert_extension_array_equal(result, expected)
+
+    if ufunc is np.abs:
+        spy.assert_called_once_with(a)
+    else:
+        spy.assert_called_once_with(a, ufunc, "__call__", a)
 
     s = pd.Series(a)
     result = ufunc(s)
@@ -26,8 +37,11 @@ def test_ufuncs_single_int(ufunc, using_nan_is_na):
 
 
 @pytest.mark.parametrize("ufunc", [np.log, np.exp, np.sin, np.cos, np.sqrt])
-def test_ufuncs_single_float(ufunc, using_nan_is_na):
+def test_ufuncs_single_float(ufunc, using_nan_is_na, mocker):
     a = pd.array([1, 2, -3, pd.NA], dtype="Int64")
+
+    spy = mocker.spy(type(a), "__array_ufunc__")
+
     with np.errstate(invalid="ignore"):
         result = ufunc(a)
         if using_nan_is_na:
@@ -35,6 +49,7 @@ def test_ufuncs_single_float(ufunc, using_nan_is_na):
         else:
             expected = FloatingArray(ufunc(a.astype(float)), mask=a._mask)
     tm.assert_extension_array_equal(result, expected)
+    spy.assert_called_once_with(a, ufunc, "__call__", a)
 
     s = pd.Series(a)
     with np.errstate(invalid="ignore"):
