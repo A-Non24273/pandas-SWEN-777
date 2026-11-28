@@ -11,6 +11,7 @@ pytest-cov
 pytest-xdist>=3.6.1
 pytest-qt>=4.4.0
 pytest-localserver
+pytest-mock
 PyQt5>=5.15.11
 coverage
 python-dateutil
