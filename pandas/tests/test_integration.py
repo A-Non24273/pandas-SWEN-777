@@ -44,6 +44,16 @@ def sales():
 def stores():
     return pd.read_json(StringIO(STORES_JSON), orient="records")
 
+@pytest.fixture
+def nullable_df():
+    return pd.DataFrame(
+        {
+            "a": pd.array([1, 2, pd.NA, 4, 5, pd.NA], dtype="Int64"),
+            "b": pd.array([10, pd.NA, 30, 40, pd.NA, 60], dtype="Int64"),
+            "c": pd.array([0.5, pd.NA, 1.5, 2.5, pd.NA, 3.5], dtype="Float64"),
+        }
+    )
+
 
 # CSV and JSON inputs are merged, aggregated by region, and the
 # report survives a round trip through the JSON table schema.
@@ -135,4 +145,12 @@ def test_cut_categories_feed_groupby():
         ),
         name="revenue",
     )
+    tm.assert_series_equal(result, expected)
+
+# this test looks at a separate df with differing types
+# data touches the following: core/frame.py _reduce, core/dtypes/cast.py find_common_type,
+#  core/dtypes/concat.py concat_compat, core/groupby/*
+def test_mixed_dtype_frame_ops(nullable_df):
+    result = nullable_df[["a", "c"]].sum(axis=1)
+    expected = pd.Series([1.5, 2.0, 1.5, 6.5, 5.0, 3.5], dtype="Float64")
     tm.assert_series_equal(result, expected)
