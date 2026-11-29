@@ -140,3 +140,5 @@ doc/source/savefig/
 
 venv
 .venv
+courseProjectDocs/performance/spike-out/spike_metrics.json
+courseProjectDocs/performance/stress-out/stress_metrics.json
