@@ -1,4 +1,5 @@
 import pandas as pd
+import datetime
 
 RAW_ORDERS_CSV = """\
 order_id,order_date,customer,region,product,quantity,unit_price
@@ -228,3 +229,93 @@ def test_inventory_sources_to_reorder_report_end_to_end(tmp_path):
 
     restored = pd.read_json(report_path, orient="records")
     pd.testing.assert_frame_equal(restored, report)
+
+
+# Suite 3 - time series data cleaning and reporting
+def test_timeseries_data_report():
+    df = pd.read_csv('pandas/tests/timeseries_data.csv')
+    assert df.shape == (366, 6)
+
+    # get date range
+    # df['date'] = pd.to_datetime(df['date'])
+    # start_day = df['date'].min()
+    # end_day = df['date'].max()
+    # print(f"Report for {start_day} to {end_day}:")
+
+    report_df = pd.DataFrame(columns=['metric', 'min', 'median', 'max'])
+    
+    # min, max, median for numerical values
+    new_row = pd.DataFrame([{'metric': 'temperature_c', 
+                             'min': df['temperature_c'].min(), 
+                             'median': df["temperature_c"].median(),
+                             'max': df["temperature_c"].max()}])
+    report_df = pd.concat([report_df, new_row], ignore_index=True)
+
+    new_row = pd.DataFrame([{'metric': 'sales_units', 
+                            'min': df['sales_units'].min(), 
+                            'median': df["sales_units"].median(),
+                            'max': df["sales_units"].max()}])
+    report_df = pd.concat([report_df, new_row], ignore_index=True)
+
+    new_row = pd.DataFrame([{'metric': 'website_visitors', 
+                            'min': df['website_visitors'].min(), 
+                            'median': df["website_visitors"].median(),
+                            'max': df["website_visitors"].max()}])
+    report_df = pd.concat([report_df, new_row], ignore_index=True)
+
+    new_row = pd.DataFrame([{'metric': 'stock_price', 
+                            'min': df['stock_price'].min(), 
+                            'median': df["stock_price"].median(),
+                            'max': df["stock_price"].max()}])
+    report_df = pd.concat([report_df, new_row], ignore_index=True)
+
+    expected_report_df = pd.DataFrame([['temperature_c', -2.7, 11.7, 27.0],
+                                       ['sales_units', 171, 259.0, 349],
+                                       ['website_visitors', 634, 1084.5, 1509],
+                                       ['stock_price', 88.9, 101.22, 121.31]], 
+                                       columns=['metric', 'min', 'median', 'max'])
+
+    report_df['metric'] = report_df['metric'].fillna(pd.NA).astype('str')
+    expected_report_df['metric'] = expected_report_df['metric'].fillna(pd.NA)
+    report_df['min'] = report_df['min'].astype('float64')
+    report_df['median'] = report_df['median'].astype('float64')
+    report_df['max'] = report_df['max'].astype('float64')
+
+    # print(report_df)
+    # print(expected_report_df)
+
+    pd.testing.assert_frame_equal(expected_report_df, report_df)
+
+    stock_max_data = df.loc[df['stock_price'].idxmax()]
+
+    expected_stock = pd.Series(
+        {
+            'date': '2024-12-28',
+            'temperature_c': 4.9,
+            'sales_units': 290,
+            'website_visitors': 1177,
+            'stock_price': 121.31,
+            'is_weekend': True
+        },
+        name=stock_max_data.name
+    )
+
+    pd.testing.assert_series_equal(expected_stock, stock_max_data, check_dtype=False)
+
+
+    # highest sale day - what were the rest of the values
+    sale_max_data = df.loc[df['sales_units'].idxmax()]
+    
+    expected_sales = pd.Series(
+        {
+            'date': '2024-09-22',
+            'temperature_c': 18.3,
+            'sales_units': 349,
+            'website_visitors': 1474,
+            'stock_price': 99.28,
+            'is_weekend': True
+        },
+        name=sale_max_data.name
+    )
+
+    pd.testing.assert_series_equal(expected_sales, sale_max_data, check_dtype=False)
